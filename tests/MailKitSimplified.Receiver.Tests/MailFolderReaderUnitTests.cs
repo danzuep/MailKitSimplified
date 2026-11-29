@@ -125,6 +125,21 @@ namespace MailKitSimplified.Receiver.Tests
         }
 
         [Fact]
+        public async Task GetMimeMessageAsync_WithExplicitFolder_UsesProvidedFolder()
+        {
+            var summary = new Mock<IMessageSummary>();
+            summary.SetupGet(message => message.UniqueId).Returns(UniqueId.MinValue);
+            _mailFolderMock.SetupGet(folder => folder.IsOpen).Returns(true);
+
+            var message = await summary.Object.GetMimeMessageAsync(
+                _mailFolderMock.Object, TestContext.Current.CancellationToken);
+
+            Assert.Same(_stubMimeMessage, message);
+            _mailFolderMock.Verify(folder => folder.GetMessageAsync(
+                UniqueId.MinValue, It.IsAny<CancellationToken>(), null), Times.Once);
+        }
+
+        [Fact]
         public async Task GetMimeMessagesAsync_WithAnyUniqueIds_ReturnsMimeMessages()
         {
             // Arrange

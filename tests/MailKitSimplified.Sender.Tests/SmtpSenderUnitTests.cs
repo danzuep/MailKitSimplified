@@ -176,6 +176,37 @@ namespace MailKitSimplified.Sender.Tests
         }
 
         [Fact]
+        public async Task SendAsync_WithTransferProgress_SendsRequestContainingMessageAndProgress()
+        {
+            var message = new MimeMessage();
+            var progress = Mock.Of<ITransferProgress>();
+            ISendRequest? request = null;
+            _smtpClientMock.Setup(client => client.SendAsync(
+                    It.IsAny<ISendRequest>(), It.IsAny<CancellationToken>()))
+                .Callback<ISendRequest, CancellationToken>((sentRequest, _) => request = sentRequest)
+                .ReturnsAsync(new SendResult("Mail accepted", Array.Empty<MailboxAddress>(), Array.Empty<MailboxAddress>()));
+
+            await _smtpSender.SendAsync(message, CancellationToken.None, progress);
+
+            Assert.NotNull(request);
+            Assert.Same(message, request!.Message);
+            Assert.Same(progress, request!.TransferProgress);
+        }
+
+        [Fact]
+        public async Task ConnectSmtpClientAsync_WithCapabilitiesToRemove_DisablesConfiguredCapabilities()
+        {
+            var capabilities = new SmtpCapabilities(new[] { SmtpCapability.Size, SmtpCapability.StartTLS });
+            _smtpClientMock.SetupGet(client => client.Capabilities).Returns(capabilities);
+            _smtpSender.RemoveCapabilities(new[] { SmtpCapability.Size });
+
+            await _smtpSender.ConnectSmtpClientAsync(CancellationToken.None);
+
+            Assert.DoesNotContain(SmtpCapability.Size, capabilities);
+            Assert.Contains(SmtpCapability.StartTLS, capabilities);
+        }
+
+        [Fact]
         public async Task TrySendAsync_VerifySentAsync()
         {
             var isSent = await _smtpSender.TrySendAsync(new MimeMessage(), It.IsAny<CancellationToken>(), It.IsAny<ITransferProgress>());

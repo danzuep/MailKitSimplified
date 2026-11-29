@@ -125,6 +125,24 @@ namespace MailKitSimplified.Receiver.Tests
         }
 
         [Fact]
+        public async Task ConnectImapClientAsync_WithCapabilitiesToRemove_DisablesConfiguredCapabilities()
+        {
+            var capabilities = new ImapCapabilities(new[] { ImapCapability.Idle, ImapCapability.XList });
+            _imapClientMock.SetupGet(client => client.Capabilities).Returns(capabilities);
+            var options = Options.Create(new EmailReceiverOptions(_localhost, new NetworkCredential())
+            {
+                CapabilitiesToRemove = new[] { ImapCapability.Idle }
+            });
+            using var receiver = new ImapReceiver(options, Mock.Of<ILogger<ImapReceiver>>(),
+                Mock.Of<IProtocolLogger>(), _imapClientMock.Object, NullLoggerFactory.Instance);
+
+            await receiver.ConnectAuthenticatedImapClientAsync(CancellationToken.None);
+
+            Assert.DoesNotContain(ImapCapability.Idle, capabilities);
+            Assert.Contains(ImapCapability.XList, capabilities);
+        }
+
+        [Fact]
         public async Task ConnectMailFolderAsync_VerifyType()
         {
             // Act

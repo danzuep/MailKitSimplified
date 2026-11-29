@@ -38,6 +38,7 @@ namespace WebApiExample
                         new MediaTypeApiVersionReader("ver"),
                         new UrlSegmentApiVersionReader());
                 })
+                .AddMvc()
                 // Add the versioned API explorer which is needed by Swagger generation
                 .AddApiExplorer(options =>
                 {
