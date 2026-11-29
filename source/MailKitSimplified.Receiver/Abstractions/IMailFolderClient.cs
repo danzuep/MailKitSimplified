@@ -97,11 +97,12 @@ namespace MailKitSimplified.Receiver.Abstractions
         /// <summary>
         /// Asynchronously copy the specified message to the specified folder.
         /// </summary>
-        /// <param name="messageSummary">Source <see cref="IMailFolder"/> and <see cref="UniqueId"/>.</param>
+        /// <param name="messageSummary">Source <see cref="UniqueId"/>.</param>
+        /// <param name="sourceFolder">Source <see cref="IMailFolder"/>.</param>
         /// <param name="mailFolder">Destination <see cref="IMailFolder"/></param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns><see cref="UniqueId"/> of the moved message.</returns>
-        Task<UniqueId?> CopyToAsync(IMessageSummary messageSummary, SpecialFolder mailFolder = SpecialFolder.Drafts, CancellationToken cancellationToken = default);
+        Task<UniqueId?> CopyToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, SpecialFolder mailFolder = SpecialFolder.Drafts, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Asynchronously move the specified message to the destination folder.
@@ -124,29 +125,32 @@ namespace MailKitSimplified.Receiver.Abstractions
         /// <summary>
         /// Asynchronously move the specified message to the specified folder.
         /// </summary>
-        /// <param name="messageSummary">Source <see cref="IMailFolder"/> and <see cref="UniqueId"/>.</param>
+        /// <param name="messageSummary">Source <see cref="UniqueId"/>.</param>
+        /// <param name="sourceFolder">Source <see cref="IMailFolder"/>.</param>
         /// <param name="destination">Destination mail folder.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns><see cref="UniqueId"/> of the moved message.</returns>
-        Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder destination, CancellationToken cancellationToken = default);
+        Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, IMailFolder destination, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Asynchronously move the specified message to the specified folder.
         /// </summary>
-        /// <param name="messageSummary">Source <see cref="IMailFolder"/> and <see cref="UniqueId"/>.</param>
+        /// <param name="messageSummary">Source <see cref="UniqueId"/>.</param>
+        /// <param name="sourceFolder">Source <see cref="IMailFolder"/>.</param>
         /// <param name="destinationFolder">Name of the destination mail folder.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns><see cref="UniqueId"/> of the moved message.</returns>
-        Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, string destinationFolder, CancellationToken cancellationToken = default);
+        Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, string destinationFolder, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Asynchronously move the specified message to the specified folder.
         /// </summary>
-        /// <param name="messageSummary">Source <see cref="IMailFolder"/> and <see cref="UniqueId"/>.</param>
+        /// <param name="messageSummary">Source <see cref="UniqueId"/>.</param>
+        /// <param name="sourceFolder">Source <see cref="IMailFolder"/>.</param>
         /// <param name="mailFolder">Destination <see cref="IMailFolder"/></param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns><see cref="UniqueId"/> of the moved message.</returns>
-        Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, SpecialFolder mailFolder = SpecialFolder.Sent, CancellationToken cancellationToken = default);
+        Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, SpecialFolder mailFolder = SpecialFolder.Sent, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Asynchronously move the specified messages to the destination folder.

@@ -8,6 +8,11 @@ namespace MailKitSimplified.Receiver.Abstractions
     public interface IMailFolderMonitor
     {
         /// <summary>
+        /// Folder used to fetch summaries delivered to monitor callbacks.
+        /// </summary>
+        IMailFolder FetchFolder { get; }
+
+        /// <summary>
         /// Ignore existing messages, processing emails on connect is enabled by default.
         /// </summary>
         /// <param name="ignoreExisting">Whether to ignore existing emails or not.</param>

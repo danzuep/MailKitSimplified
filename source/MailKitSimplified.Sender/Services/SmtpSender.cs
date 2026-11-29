@@ -146,7 +146,7 @@ namespace MailKitSimplified.Sender.Services
             return this;
         }
 
-        public SmtpSender RemoveCapabilities(SmtpCapabilities capabilities)
+        public SmtpSender RemoveCapabilities(ICollection<SmtpCapability> capabilities)
         {
             _senderOptions.CapabilitiesToRemove = capabilities;
             return this;
@@ -222,9 +222,9 @@ namespace MailKitSimplified.Sender.Services
             {
                 await _smtpClient.ConnectAsync(_senderOptions.SmtpHost, _senderOptions.SmtpPort, _senderOptions.SocketOptions, cancellationToken).ConfigureAwait(false);
                 _logger.LogTrace($"SMTP client connected to {_senderOptions.SmtpHost}.");
-                if (_smtpClient is SmtpClient client && _senderOptions.CapabilitiesToRemove != SmtpCapabilities.None)
-                    client.Capabilities &= ~_senderOptions.CapabilitiesToRemove;
-                if (_smtpClient.Capabilities.HasFlag(SmtpCapabilities.Size))
+                foreach (var capability in _senderOptions.CapabilitiesToRemove)
+                    _smtpClient.Capabilities.Disable(capability);
+                if (_smtpClient.Capabilities.Contains(SmtpCapability.Size))
                     _logger.LogDebug($"The SMTP server has a size restriction on messages: {_smtpClient.MaxSize}.");
             }
         }
@@ -346,7 +346,8 @@ namespace MailKitSimplified.Sender.Services
             _ = ValidateMimeMessage(mimeMessage, _logger);
             _ = await ConnectSmtpClientAsync(cancellationToken).ConfigureAwait(false);
             _logger.LogTrace($"{_senderOptions} sending {GetEnvelope(mimeMessage, includeTextBody: true)}");
-            string serverResponse = await _smtpClient.SendAsync(mimeMessage, cancellationToken, transferProgress).ConfigureAwait(false);
+            var sendResult = await _smtpClient.SendAsync(mimeMessage, cancellationToken, transferProgress).ConfigureAwait(false);
+            var serverResponse = sendResult.ResponseText;
             _logger.LogTrace($"{_senderOptions} server response: \"{serverResponse}\".");
             _logger.LogDebug($"{_senderOptions} sent Message-ID {mimeMessage.MessageId}.");
         }

@@ -17,8 +17,10 @@ namespace MailKitSimplified.Receiver.Extensions
             if (!imapClient.IsConnected)
             {
                 await imapClient.ConnectAsync(host, port, SecureSocketOptions.Auto, cancellationToken).ConfigureAwait(false);
-                if (imapClient.Capabilities.HasFlag(ImapCapabilities.Compress))
+#if NET8_0_OR_GREATER
+                if (imapClient.Capabilities.Contains(ImapCapability.Compress))
                     await imapClient.CompressAsync(cancellationToken).ConfigureAwait(false);
+#endif
             }
         }
 

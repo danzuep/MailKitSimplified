@@ -86,8 +86,9 @@ public class Worker : BackgroundService
         using var mailFolderClient = _serviceScope.ServiceProvider.GetRequiredService<IMailFolderClient>();
         var mailFolderMonitorFactory = _serviceScope.ServiceProvider.GetRequiredService<IMailFolderMonitorFactory>();
         var destinationFolder = await mailFolderClient.GetFolderAsync(_processed, createIfNotFound: true, cancellationToken);
+        var sourceFolder = await mailFolderClient.ConnectAsync(false, cancellationToken);
         async Task UniqueIdArrivedAsync(IMessageSummary messageSummary) =>
-            await mailFolderClient.MoveToAsync(messageSummary, destinationFolder, cancellationToken);
+            await mailFolderClient.MoveToAsync(messageSummary, sourceFolder, destinationFolder, cancellationToken);
         await mailFolderMonitorFactory.MonitorAllMailboxesAsync(UniqueIdArrivedAsync, cancellationToken);
     }
 
@@ -127,7 +128,8 @@ public class Worker : BackgroundService
         //var sentFolder = _imapReceiver.MailFolderClient.SentFolder;
         //var messagesDeleted = await _imapReceiver.MailFolderClient.MoveToAsync(
         //    filteredMessages.Select(m => m.UniqueId), sentFolder, ct);
-        filteredMessages.ActionEach(async (m) => await _imapReceiver.MailFolderClient.MoveToAsync(m, SpecialFolder.Sent, ct));
+        var sourceFolder = await _imapReceiver.ConnectMailFolderAsync(ct);
+        filteredMessages.ActionEach(async (m) => await _imapReceiver.MailFolderClient.MoveToAsync(m, sourceFolder, SpecialFolder.Sent, ct));
         _logger.LogInformation($"Deleted messages from {_imapReceiver} {filteredMessages.Count} Seen messages.");
     }
 
@@ -146,7 +148,8 @@ public class Worker : BackgroundService
         using var mailFolderClient = _serviceScope.ServiceProvider.GetRequiredService<IMailFolderClient>();
         var messageSummary = await GetTopMessageSummaryAsync(cancellationToken);
         var destinationFolder = await mailFolderClient.GetFolderAsync(mailFolderFullName, createIfNotFound: true, cancellationToken);
-        var uniqueId = await mailFolderClient.MoveToAsync(messageSummary, destinationFolder, cancellationToken);
+        var sourceFolder = await mailFolderClient.ConnectAsync(false, cancellationToken);
+        var uniqueId = await mailFolderClient.MoveToAsync(messageSummary, sourceFolder, destinationFolder, cancellationToken);
         //var destinationFolder = await mailFolderClient.GetFolderAsync([mailFolderFullName], cancellationToken);
         //var uniqueId = await messageSummary.MoveToAsync(destinationFolder, cancellationToken);
         _logger.LogInformation($"Moved {_imapReceiver} mime message #{messageSummary.UniqueId} to {mailFolderFullName} folder as #{uniqueId}.");
@@ -178,8 +181,9 @@ public class Worker : BackgroundService
     private async Task ForwardMessageSummaryAsync(IMessageSummary messageSummary, CancellationToken cancellationToken = default)
     {
         using var smtpSender = _serviceScope.ServiceProvider.GetRequiredService<ISmtpSender>();
+        var mailFolder = await _imapReceiver.ConnectMailFolderAsync(cancellationToken);
         var mimeForward = await messageSummary.GetForwardMessageAsync(
-            "<p>FYI.</p>", includeMessageId: true, cancellationToken);
+            mailFolder, "<p>FYI.</p>", includeMessageId: true, cancellationToken);
         mimeForward.From.Add("from@example.com");
         mimeForward.To.Add("to@example.com");
         _logger.LogInformation($"{_imapReceiver} reply: \r\n{mimeForward.HtmlBody}");
@@ -193,7 +197,8 @@ public class Worker : BackgroundService
     {
         using var mailFolderClient = _imapReceiver.MailFolderClient;
         var messageSummary = await GetNewestMessageSummaryAsync(mailFolderClient, cancellationToken);
-        var mimeMessage = await messageSummary.GetMimeMessageAsync(cancellationToken);
+        var mailFolder = await mailFolderClient.ConnectAsync(false, cancellationToken);
+        var mimeMessage = await messageSummary.GetMimeMessageAsync(mailFolder, cancellationToken);
         return mimeMessage;
     }
 
@@ -234,8 +239,9 @@ public class Worker : BackgroundService
         {
             if (cancellationToken.IsCancellationRequested)
                 break;
+            var mailFolder = await _imapReceiver.ConnectMailFolderAsync(cancellationToken);
             var mimeReply = await messageSummary.GetReplyMessageAsync(
-                "Reply here.", addRecipients: false, includeMessageId: true, cancellationToken: cancellationToken);
+                mailFolder, "Reply here.", addRecipients: false, includeMessageId: true, cancellationToken: cancellationToken);
             mimeReply.From.Add("from@localhost");
             mimeReply.To.Add("to@localhost");
             _logger.LogInformation($"{_imapReceiver} reply: \r\n{mimeReply.HtmlBody}");
@@ -443,9 +449,9 @@ public class Worker : BackgroundService
             {
                 if (messageSummary.UniqueId.Id > newestEmail?.UniqueId.Id)
                 {
-                    var mimeMessage = await messageSummary.GetMimeMessageAsync(cancellationToken);
+                    var mimeMessage = await messageSummary.GetMimeMessageAsync(_imapReceiver.MonitorFolder.FetchFolder, cancellationToken);
                     //var mimeMessage = await _imapReceiver.ReadMail.GetMimeMessageAsync(messageSummary.UniqueId);
-                    await messageSummary.AddFlagsAsync(MessageFlags.Seen, silent: true, cancellationToken);
+                    await messageSummary.AddFlagsAsync(_imapReceiver.MonitorFolder.FetchFolder, MessageFlags.Seen, silent: true, cancellationToken);
                     _logger.LogDebug($"{_imapReceiver} message #{messageSummary.UniqueId} message downloaded, Seen flag added.");
                     _logger.LogInformation($"{_imapReceiver} message #{messageSummary.UniqueId} arrival processed, {mimeMessage.MessageId}.");
                     cancellationTokenSource.Cancel();
@@ -482,7 +488,7 @@ public class Worker : BackgroundService
 
         async Task ProcessMessageAsync(IMessageSummary messageSummary)
         {
-            var uniqueId = await mailFolderClient.MoveToAsync(messageSummary, destinationFolder, cancellationToken);
+            var uniqueId = await mailFolderClient.MoveToAsync(messageSummary, _imapReceiver.MonitorFolder.FetchFolder, destinationFolder, cancellationToken);
             if (uniqueId == null)
                 _logger.LogInformation($"{_imapReceiver} message #{messageSummary.UniqueId} not moved to [{_processed}], UniqueId is null.");
             else

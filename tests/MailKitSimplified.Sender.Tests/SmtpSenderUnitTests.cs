@@ -32,9 +32,10 @@ namespace MailKitSimplified.Sender.Tests
             _smtpClientMock.Setup(_ => _.ConnectAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<SecureSocketOptions>(), It.IsAny<CancellationToken>())).Verifiable();
             _smtpClientMock.Setup(_ => _.AuthenticateAsync(It.IsAny<ICredentials>(), It.IsAny<CancellationToken>())).Verifiable();
             _smtpClientMock.SetupGet(_ => _.AuthenticationMechanisms).Returns(new HashSet<string>()).Verifiable();
+            _smtpClientMock.SetupGet(_ => _.Capabilities).Returns(new SmtpCapabilities(Array.Empty<SmtpCapability>())).Verifiable();
             _smtpClientMock.Setup(_ => _.AuthenticateAsync(It.IsAny<SaslMechanism>(), It.IsAny<CancellationToken>())).Verifiable();
-            _smtpClientMock.Setup(_ => _.SendAsync(It.IsAny<MimeMessage>(), It.IsAny<CancellationToken>(), It.IsAny<ITransferProgress>()))
-                .ReturnsAsync("Mail accepted").Verifiable();
+            _smtpClientMock.Setup(_ => _.SendAsync(It.IsAny<ISendRequest>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new SendResult("Mail accepted", Array.Empty<MailboxAddress>(), Array.Empty<MailboxAddress>())).Verifiable();
             var smtpSenderOptions = Options.Create(new EmailSenderOptions(_localhost, new NetworkCredential()));
             _smtpSender = new SmtpSender(smtpSenderOptions, loggerMock, protocolLoggerMock, _smtpClientMock.Object, NullLoggerFactory.Instance);
         }
@@ -113,7 +114,7 @@ namespace MailKitSimplified.Sender.Tests
                 .SetProtocolLog(It.IsAny<string>(), It.IsAny<bool>())
                 .SetSmtpClient(It.IsAny<ISmtpClient>())
                 .SetCustomAuthentication(It.IsAny<Func<ISmtpClient, Task>>())
-                .RemoveCapabilities(It.IsAny<SmtpCapabilities>());
+                .RemoveCapabilities(It.IsAny<ICollection<SmtpCapability>>());
             smtpSender.RemoveAuthenticationMechanism("XOAUTH2");
             // Assert
             Assert.NotNull(smtpSender);
@@ -171,7 +172,7 @@ namespace MailKitSimplified.Sender.Tests
             // Act
             await _smtpSender.SendAsync(new MimeMessage(), It.IsAny<CancellationToken>(), It.IsAny<ITransferProgress>());
             // Assert
-            _smtpClientMock.Verify(_ => _.SendAsync(It.IsAny<MimeMessage>(), It.IsAny<CancellationToken>(), It.IsAny<ITransferProgress>()), Times.Once);
+            _smtpClientMock.Verify(_ => _.SendAsync(It.IsAny<ISendRequest>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -179,7 +180,7 @@ namespace MailKitSimplified.Sender.Tests
         {
             var isSent = await _smtpSender.TrySendAsync(new MimeMessage(), It.IsAny<CancellationToken>(), It.IsAny<ITransferProgress>());
             Assert.True(isSent);
-            _smtpClientMock.Verify(_ => _.SendAsync(It.IsAny<MimeMessage>(), It.IsAny<CancellationToken>(), It.IsAny<ITransferProgress>()), Times.Once);
+            _smtpClientMock.Verify(_ => _.SendAsync(It.IsAny<ISendRequest>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Theory]

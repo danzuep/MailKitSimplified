@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Abstractions;
 using System.Net;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.ComponentModel.DataAnnotations;
@@ -20,7 +21,7 @@ namespace MailKitSimplified.Sender.Models
         public string SmtpHost { get; set; }
         public ushort SmtpPort { get; set; } = 0;
         public SecureSocketOptions SocketOptions { get; set; } = SecureSocketOptions.Auto;
-        public SmtpCapabilities CapabilitiesToRemove { get; set; } = SmtpCapabilities.None;
+        public ICollection<SmtpCapability> CapabilitiesToRemove { get; set; } = new List<SmtpCapability>();
         public NetworkCredential SmtpCredential { get; set; } = null;
         public SaslMechanism AuthenticationMechanism { get; set; } = null;
         public Func<ISmtpClient, Task> CustomAuthenticationMethod { get; set; } = null;
@@ -59,8 +60,8 @@ namespace MailKitSimplified.Sender.Models
             var smtpClient = protocolLogger != null ? new SmtpClient(protocolLogger) : new SmtpClient();
             smtpClient.Timeout = (int)Timeout.TotalMilliseconds;
             await smtpClient.ConnectAsync(SmtpHost, SmtpPort, SocketOptions, cancellationToken).ConfigureAwait(false);
-            if (CapabilitiesToRemove != SmtpCapabilities.None)
-                smtpClient.Capabilities &= ~CapabilitiesToRemove;
+            foreach (var capability in CapabilitiesToRemove)
+                smtpClient.Capabilities.Disable(capability);
             if (CustomAuthenticationMethod != null) // for XOAUTH2 and OAUTHBEARER
                 await CustomAuthenticationMethod(smtpClient).ConfigureAwait(false);
             else if (AuthenticationMechanism != null)

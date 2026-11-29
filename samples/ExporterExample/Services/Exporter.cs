@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MailKit;
 using CsvHelper;
-using CsvHelper.Configuration;
 using MailKitSimplified.Receiver.Services;
 using MailKitSimplified.Receiver.Abstractions;
 using ExporterExample.Abstractions;
@@ -123,23 +122,28 @@ namespace ExporterExample.Services
             _fileSystem.Directory.CreateDirectory(folderPath);
             string filePath = $"{_fileSystem.Path.Combine(folderPath, fileName)}.{fileSuffix}";
             using (var writer = new StreamWriter(_fileSystem.File.Open(filePath, FileMode.Create)))
-            using (var csv = new CsvWriter(writer, CultureInfo.InvariantCulture))
+            using (var csv = CsvWriter.Create(writer, new CsvWriterOptions
             {
-                csv.Context.RegisterClassMap<ExportMap>();
-                csv.WriteRecords(emails);
+                FormatProvider = CultureInfo.InvariantCulture
+            }))
+            {
+                csv.WriteRecords(emails.Select(email => new ExportRecord
+                {
+                    Date = email.Date,
+                    From = email.From,
+                    To = email.To
+                }));
             }
             _logger.LogDebug($"Log exported to '{filePath}'.");
             return filePath;
         }
 
-        private class ExportMap : ClassMap<IEmailDto>
+        private sealed class ExportRecord
         {
-            public ExportMap()
-            {
-                Map(m => m.Date).TypeConverterOption.Format("s");
-                Map(m => m.From);
-                Map(m => m.To);
-            }
+            [CsvFormat("s")]
+            public DateTimeOffset? Date { get; set; }
+            public IEnumerable<string> From { get; set; } = Array.Empty<string>();
+            public IEnumerable<string> To { get; set; } = Array.Empty<string>();
         }
     }
 }

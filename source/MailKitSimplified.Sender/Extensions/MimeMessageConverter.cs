@@ -14,7 +14,8 @@ namespace MailKitSimplified.Sender.Extensions
                 memoryBlockStream = new MemoryBlockStream();
             mimeMessage.WriteTo(memoryBlockStream, cancellationToken);
             memoryBlockStream.Position = 0;
-            var result = MimeMessage.Load(memoryBlockStream, persistent, cancellationToken);
+            var storage = persistent ? MimeContentStorage.Source : MimeContentStorage.Memory;
+            var result = MimeMessage.Load(memoryBlockStream, storage, cancellationToken);
             //await memoryBlockStream.FlushAsync().ConfigureAwait(false);
             // MemoryStream doesn't have any unmanaged resources, so it doesn't need to be disposed.
             if (persistent)
@@ -34,7 +35,8 @@ namespace MailKitSimplified.Sender.Extensions
                 memoryBlockStream = new MemoryBlockStream();
             await mimeMessage.WriteToAsync(memoryBlockStream, cancellationToken);
             memoryBlockStream.Position = 0;
-            var result = await MimeMessage.LoadAsync(memoryBlockStream, persistent, cancellationToken).ConfigureAwait(false);
+            var storage = persistent ? MimeContentStorage.Source : MimeContentStorage.Memory;
+            var result = await MimeMessage.LoadAsync(memoryBlockStream, storage, cancellationToken).ConfigureAwait(false);
             //await memoryBlockStream.FlushAsync().ConfigureAwait(false);
             // MemoryStream doesn't have any unmanaged resources, so it doesn't need to be disposed.
             if (persistent)

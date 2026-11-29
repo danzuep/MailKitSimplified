@@ -154,7 +154,7 @@ namespace MailKitSimplified.Receiver.Services
         {
             IMailFolder folder = null;
             var client = _imapReceiver.ImapClient;
-            if ((client.Capabilities & (ImapCapabilities.SpecialUse | ImapCapabilities.XList)) != 0)
+            if (client.Capabilities.Contains(ImapCapability.SpecialUse) || client.Capabilities.Contains(ImapCapability.XList))
             {
                 lock (client.SyncRoot)
                     folder = client.GetFolder(specialFolder);
@@ -398,8 +398,8 @@ namespace MailKitSimplified.Receiver.Services
         public async Task<UniqueId?> AppendSentMessageAsync(MimeMessage message, MessageFlags messageFlags = MessageFlags.Seen, CancellationToken cancellationToken = default, ITransferProgress transferProgress = default) =>
             await SentFolder.AppendAsync(message, messageFlags, cancellationToken, transferProgress).ConfigureAwait(false);
 
-        public async Task<UniqueId?> CopyToAsync(IMessageSummary messageSummary, SpecialFolder mailFolder = SpecialFolder.Drafts, CancellationToken cancellationToken = default) =>
-            await MoveOrCopyAsync(messageSummary.UniqueId, messageSummary.Folder.FullName, GetFolder(mailFolder).Value, move: false, cancellationToken).ConfigureAwait(false);
+        public async Task<UniqueId?> CopyToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, SpecialFolder mailFolder = SpecialFolder.Drafts, CancellationToken cancellationToken = default) =>
+            await MoveOrCopyAsync(messageSummary.UniqueId, sourceFolder, GetFolder(mailFolder).Value, move: false, cancellationToken).ConfigureAwait(false);
 
         public async Task<UniqueId?> CopyToAsync(UniqueId messageUid, IMailFolder destination, CancellationToken cancellationToken = default) =>
             await MoveOrCopyAsync(messageUid, _mailFolder, destination, move: false, cancellationToken).ConfigureAwait(false);
@@ -419,14 +419,14 @@ namespace MailKitSimplified.Receiver.Services
         public async Task<UniqueId?> MoveToAsync(UniqueId messageUid, string destinationFolderFullName, CancellationToken cancellationToken = default) =>
             await MoveOrCopyAsync(messageUid, _mailFolder, destinationFolderFullName, move: true, cancellationToken).ConfigureAwait(false);
 
-        public async Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder destination, CancellationToken cancellationToken = default) =>
-            await MoveOrCopyAsync(messageSummary.UniqueId, messageSummary.Folder.FullName, destination, move: true, cancellationToken).ConfigureAwait(false);
+        public async Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, IMailFolder destination, CancellationToken cancellationToken = default) =>
+            await MoveOrCopyAsync(messageSummary.UniqueId, sourceFolder, destination, move: true, cancellationToken).ConfigureAwait(false);
 
-        public async Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, string destinationFolderFullName, CancellationToken cancellationToken = default) =>
-            await MoveOrCopyAsync(messageSummary.UniqueId, messageSummary.Folder.FullName, destinationFolderFullName, move: true, cancellationToken).ConfigureAwait(false);
+        public async Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, string destinationFolderFullName, CancellationToken cancellationToken = default) =>
+            await MoveOrCopyAsync(messageSummary.UniqueId, sourceFolder, destinationFolderFullName, move: true, cancellationToken).ConfigureAwait(false);
 
-        public async Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, SpecialFolder mailFolder = SpecialFolder.Sent, CancellationToken cancellationToken = default) =>
-            await MoveOrCopyAsync(messageSummary.UniqueId, messageSummary.Folder.FullName, GetFolder(mailFolder).Value, move: true, cancellationToken).ConfigureAwait(false);
+        public async Task<UniqueId?> MoveToAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, SpecialFolder mailFolder = SpecialFolder.Sent, CancellationToken cancellationToken = default) =>
+            await MoveOrCopyAsync(messageSummary.UniqueId, sourceFolder, GetFolder(mailFolder).Value, move: true, cancellationToken).ConfigureAwait(false);
 
         public async Task<UniqueIdMap> MoveToAsync(IEnumerable<UniqueId> messageUids, IMailFolder destination, CancellationToken cancellationToken = default) =>
             await MoveOrCopyAsync(messageUids, _mailFolder, destination, move: true, cancellationToken).ConfigureAwait(false);

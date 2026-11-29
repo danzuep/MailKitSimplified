@@ -21,7 +21,7 @@ namespace MailKitSimplified.Receiver.Tests
         {
             // Arrange
             var loggerFactory = LoggerFactory.Create(_ => _.SetMinimumLevel(LogLevel.Trace).AddDebug());
-            _imapClientMock.SetupGet(_ => _.Capabilities).Returns(ImapCapabilities.Idle).Verifiable();
+            _imapClientMock.SetupGet(_ => _.Capabilities).Returns(new ImapCapabilities(new[] { ImapCapability.Idle })).Verifiable();
             _imapClientMock.Setup(_ => _.IdleAsync(_arrival.Token, It.IsAny<CancellationToken>()))
                 .Returns(StubIdleAsync);
             _mailFolderClientMock.Setup(_ => _.ConnectAsync(It.IsAny<bool>(), It.IsAny<CancellationToken>()))

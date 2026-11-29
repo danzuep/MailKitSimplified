@@ -9,7 +9,7 @@ namespace MailKitSimplified.Receiver.Tests
     {
         private readonly List<IMessageSummary> _stubMessageSummaries = new()
         {
-            new MessageSummary(Mock.Of<IMailFolder>(), (int)UniqueId.MinValue.Id)
+            new MessageSummary((int)UniqueId.MinValue.Id)
         };
         private readonly UniqueId[] _stubUniqueIds = new UniqueId[] { UniqueId.MinValue };
         private readonly MimeMessage _stubMimeMessage = new();

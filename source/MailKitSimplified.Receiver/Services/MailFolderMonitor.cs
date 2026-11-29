@@ -20,6 +20,8 @@ namespace MailKitSimplified.Receiver.Services
 {
     public sealed class MailFolderMonitor : IMailFolderMonitor, IDisposable
     {
+        public IMailFolder FetchFolder => _fetchFolder;
+
         private Func<IMessageSummary, Task> _messageArrivalMethod;
         private Func<IMessageSummary, Task> _messageDepartureMethod;
         private Func<IMessageSummary, Task> _messageFlagsChangedMethod;
@@ -259,7 +261,7 @@ namespace MailKitSimplified.Receiver.Services
                 try
                 {
                     _imapClient = await _imapReceiver.ConnectAuthenticatedImapClientAsync(cancellationToken).ConfigureAwait(false);
-                    _canIdle = _imapClient.Capabilities.HasFlag(ImapCapabilities.Idle);
+                    _canIdle = _imapClient.Capabilities.Contains(ImapCapability.Idle);
                     _fetchClient = await _fetchReceiver.ConnectAuthenticatedImapClientAsync(cancellationToken).ConfigureAwait(false);
                     _fetchFolder = await _fetchReceiver.ConnectMailFolderAsync(cancellationToken).ConfigureAwait(false);
                     _ = await _fetchFolder.OpenAsync(FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);

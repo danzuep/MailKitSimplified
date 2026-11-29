@@ -184,7 +184,7 @@ namespace MailKitSimplified.Receiver.Services
             return loggerFactory != null ? SetLogger(loggerFactory, null) : this;
         }
 
-        public ImapReceiver RemoveCapabilities(ImapCapabilities capabilities)
+        public ImapReceiver RemoveCapabilities(ICollection<ImapCapability> capabilities)
         {
             _receiverOptions.CapabilitiesToRemove = capabilities;
             return this;
@@ -253,10 +253,12 @@ namespace MailKitSimplified.Receiver.Services
             {
                 await _imapClient.ConnectAsync(_receiverOptions.ImapHost, _receiverOptions.ImapPort, _receiverOptions.SocketOptions, cancellationToken).ConfigureAwait(false);
                 _logger.LogTrace($"IMAP client connected to {_receiverOptions.ImapHost}.");
-                if (_receiverOptions.CapabilitiesToRemove != ImapCapabilities.None)
-                    _imapClient.Capabilities &= ~_receiverOptions.CapabilitiesToRemove;
-                if (_imapClient.Capabilities.HasFlag(ImapCapabilities.Compress))
+                foreach (var capability in _receiverOptions.CapabilitiesToRemove)
+                    _imapClient.Capabilities.Disable(capability);
+#if NET8_0_OR_GREATER
+                if (_imapClient.Capabilities.Contains(ImapCapability.Compress))
                     await _imapClient.CompressAsync(cancellationToken).ConfigureAwait(false);
+#endif
             }
         }
 
@@ -365,10 +367,10 @@ namespace MailKitSimplified.Receiver.Services
         }
 
         [Obsolete("Use MailFolderClient.MoveToAsync method instead")]
-        public async Task<UniqueId?> MoveToSentAsync(IMessageSummary messageSummary, CancellationToken cancellationToken = default)
+        public async Task<UniqueId?> MoveToSentAsync(IMessageSummary messageSummary, IMailFolder sourceFolder, CancellationToken cancellationToken = default)
         {
             using (var mailFolderClient = _mailFolderClient.Value)
-                return await mailFolderClient.MoveOrCopyAsync(messageSummary.UniqueId, messageSummary.Folder, mailFolderClient.SentFolder, move: true, cancellationToken).ConfigureAwait(false);
+                return await mailFolderClient.MoveOrCopyAsync(messageSummary.UniqueId, sourceFolder, mailFolderClient.SentFolder, move: true, cancellationToken).ConfigureAwait(false);
         }
 
         public IImapReceiver Clone()

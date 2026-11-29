@@ -22,32 +22,34 @@ namespace MailKitSimplified.Receiver.Extensions
         /// Get a MimeMessage forward from an IMessageSummary original.
         /// </summary>
         /// <param name="original">IMessageSummary original to forward.</param>
+        /// <param name="mailFolder">Folder containing the original message.</param>
         /// <param name="message">Forward message text/html body.</param>
         /// <param name="includeMessageId">Whether to quote the Message-ID or not.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>MimeMessage forward ready for From and To addresses.</returns>
-        public static async Task<MimeMessage> GetForwardMessageAsync(this IMessageSummary original, string message, bool includeMessageId = false, CancellationToken cancellationToken = default) =>
-            await original.GetMimeMessageResponseAsync(FW, message, includeAttachments: true, includeMessageId: includeMessageId, cancellationToken: cancellationToken);
+        public static async Task<MimeMessage> GetForwardMessageAsync(this IMessageSummary original, IMailFolder mailFolder, string message, bool includeMessageId = false, CancellationToken cancellationToken = default) =>
+            await original.GetMimeMessageResponseAsync(mailFolder, FW, message, includeAttachments: true, includeMessageId: includeMessageId, cancellationToken: cancellationToken);
 
         /// <summary>
         /// Get a MimeMessage reply from an IMessageSummary original.
         /// </summary>
         /// <param name="original">IMessageSummary original to reply to.</param>
+        /// <param name="mailFolder">Folder containing the original message.</param>
         /// <param name="message">Reply message text/html body.</param>
         /// <param name="addRecipients">Whether to reply to sender or not.</param>
         /// <param name="replyToAll">Whether to reply to all original recipients or not.</param>
         /// <param name="includeMessageId">Whether to quote the Message-ID or not.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>MimeMessage reply ready for From (and To) addresses.</returns>
-        public static async Task<MimeMessage> GetReplyMessageAsync(this IMessageSummary original, string message, bool addRecipients = true, bool replyToAll = false, bool includeMessageId = false, CancellationToken cancellationToken = default)
+        public static async Task<MimeMessage> GetReplyMessageAsync(this IMessageSummary original, IMailFolder mailFolder, string message, bool addRecipients = true, bool replyToAll = false, bool includeMessageId = false, CancellationToken cancellationToken = default)
         {
-            var mimeMessage = await original.GetMimeMessageResponseAsync(RE, message, includeAttachments: false, includeMessageId: includeMessageId, cancellationToken: cancellationToken);
+            var mimeMessage = await original.GetMimeMessageResponseAsync(mailFolder, RE, message, includeAttachments: false, includeMessageId: includeMessageId, cancellationToken: cancellationToken);
             if (addRecipients)
                 mimeMessage.To.AddRange(original.BuildReplyAddresses(replyToAll));
             return mimeMessage;
         }
 
-        internal static async Task<MimeMessage> GetMimeMessageResponseAsync(this IMessageSummary original, string subjectPrefix = "", string bodyPrefix = "", bool includeAttachments = true, bool includeEmbedded = true, bool includeMessageId = false, bool setHtml = true, CancellationToken cancellationToken = default)
+        internal static async Task<MimeMessage> GetMimeMessageResponseAsync(this IMessageSummary original, IMailFolder mailFolder, string subjectPrefix = "", string bodyPrefix = "", bool includeAttachments = true, bool includeEmbedded = true, bool includeMessageId = false, bool setHtml = true, CancellationToken cancellationToken = default)
         {
             if (original == null)
                 throw new ArgumentNullException(nameof(original));
@@ -64,7 +66,7 @@ namespace MailKitSimplified.Receiver.Extensions
             mimeMessage.AddMessageIdReferences(original);
 
             // Quote the original message text with optional linked resources and attachments
-            mimeMessage.Body = await original.BuildMessageBodyAsync(bodyPrefix, includeAttachments, includeEmbedded, includeMessageId, setHtml, cancellationToken).ConfigureAwait(false);
+            mimeMessage.Body = await original.BuildMessageBodyAsync(mailFolder, bodyPrefix, includeAttachments, includeEmbedded, includeMessageId, setHtml, cancellationToken).ConfigureAwait(false);
 
             return mimeMessage;
         }
@@ -123,23 +125,25 @@ namespace MailKitSimplified.Receiver.Extensions
             return multipart;
         }
 
-        internal static async Task<MimeEntity> BuildMessageBodyAsync(this IMessageSummary original, string prependText = "", bool includeAttachments = true, bool includeEmbedded = true, bool includeMessageId = false, bool setHtml = true, CancellationToken cancellationToken = default)
+        internal static async Task<MimeEntity> BuildMessageBodyAsync(this IMessageSummary original, IMailFolder mailFolder, string prependText = "", bool includeAttachments = true, bool includeEmbedded = true, bool includeMessageId = false, bool setHtml = true, CancellationToken cancellationToken = default)
         {
             if (original == null)
                 return new TextPart();
+            if (mailFolder == null)
+                throw new ArgumentNullException(nameof(mailFolder));
 
-            bool peekFolder = !original.Folder?.IsOpen ?? false;
+            bool peekFolder = !mailFolder.IsOpen;
             if (peekFolder)
-                await original.Folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
+                await mailFolder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
             bool isHtml = setHtml || original.HtmlBody != null;
-            var bodyText = await original.GetBodyTextAsync(cancellationToken).ConfigureAwait(false);
+            var bodyText = await original.GetBodyTextAsync(mailFolder, cancellationToken).ConfigureAwait(false);
             var replyText = original.QuoteForReply(bodyText, prependText, includeMessageId, cancellationToken);
             var format = isHtml ? TextFormat.Html : TextFormat.Plain;
             var textPart = new TextPart(format) { Text = replyText };
-            var mimeAttachments = await original.GetAttachmentsAsync(includeEmbedded, includeAttachments, cancellationToken).ConfigureAwait(false);
+            var mimeAttachments = await original.GetAttachmentsAsync(mailFolder, includeEmbedded, includeAttachments, cancellationToken).ConfigureAwait(false);
             var multipartMimeBody = textPart.BuildMultipart(mimeAttachments);
             if (peekFolder)
-                await original.Folder.CloseAsync(false, cancellationToken);
+                await mailFolder.CloseAsync(false, cancellationToken);
 
             return multipartMimeBody;
         }
@@ -234,25 +238,25 @@ namespace MailKitSimplified.Receiver.Extensions
 
         /// <inheritdoc cref="IMailFolder.GetMessageAsync"/>
         /// <exception cref="NotSupportedException">Thrown if IMailFolder is reused.</exception>
-        public static async Task<MimeMessage> GetMimeMessageAsync(this IMessageSummary original, CancellationToken cancellationToken = default, ITransferProgress progress = null)
+        public static async Task<MimeMessage> GetMimeMessageAsync(this IMessageSummary original, IMailFolder mailFolder, CancellationToken cancellationToken = default, ITransferProgress progress = null)
         {
-            if (original?.Folder == null)
+            if (original == null || mailFolder == null)
                 return new MimeMessage();
 
-            bool peekFolder = !original.Folder.IsOpen;
+            bool peekFolder = !mailFolder.IsOpen;
             if (peekFolder)
-                await original.Folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
-            var mimeMessage = await original.Folder.GetMessageAsync(original.UniqueId, cancellationToken, progress).ConfigureAwait(false);
+                await mailFolder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
+            var mimeMessage = await mailFolder.GetMessageAsync(original.UniqueId, cancellationToken, progress).ConfigureAwait(false);
             if (peekFolder)
-                await original.Folder.CloseAsync(false, cancellationToken);
+                await mailFolder.CloseAsync(false, cancellationToken);
 
             return mimeMessage;
         }
 
-        public static async Task<MimeMessage> GetMimeMessageEnvelopeBodyAsync(this IMessageSummary messageSummary, CancellationToken cancellationToken = default, bool includeAttachments = false, bool includeEmbedded = false)
+        public static async Task<MimeMessage> GetMimeMessageEnvelopeBodyAsync(this IMessageSummary messageSummary, IMailFolder mailFolder, CancellationToken cancellationToken = default, bool includeAttachments = false, bool includeEmbedded = false)
         {
             var mimeMessage = new MimeMessage();
-            if (messageSummary == null)
+            if (messageSummary == null || mailFolder == null)
                 return mimeMessage;
 
             // Add message Envelope parts
@@ -276,15 +280,15 @@ namespace MailKitSimplified.Receiver.Extensions
                 mimeMessage.References.AddRange(messageSummary.References);
 
             // Add message TextBody and HtmlBody parts
-            bool peekFolder = !messageSummary.Folder.IsOpen;
-            if (peekFolder || messageSummary.Folder.Access == FolderAccess.None)
-                _ = await messageSummary.Folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
+            bool peekFolder = !mailFolder.IsOpen;
+            if (peekFolder || mailFolder.Access == FolderAccess.None)
+                _ = await mailFolder.OpenAsync(FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
 
             MimeEntity textEntity = null;
             if (messageSummary.HtmlBody is BodyPartText htmlBody)
-                textEntity = await messageSummary.Folder.GetBodyPartAsync(messageSummary.UniqueId, htmlBody, cancellationToken);
+                textEntity = await mailFolder.GetBodyPartAsync(messageSummary.UniqueId, htmlBody, cancellationToken);
             else if (messageSummary.TextBody is BodyPartText textBody)
-                textEntity = await messageSummary.Folder.GetBodyPartAsync(messageSummary.UniqueId, textBody, cancellationToken);
+                textEntity = await mailFolder.GetBodyPartAsync(messageSummary.UniqueId, textBody, cancellationToken);
 
             if (textEntity is TextPart bodyText)
             {
@@ -294,13 +298,13 @@ namespace MailKitSimplified.Receiver.Extensions
                 }
                 else
                 {
-                    var mimeAttachments = await messageSummary.GetAttachmentsAsync(includeEmbedded, includeAttachments, cancellationToken).ConfigureAwait(false);
+                    var mimeAttachments = await messageSummary.GetAttachmentsAsync(mailFolder, includeEmbedded, includeAttachments, cancellationToken).ConfigureAwait(false);
                     mimeMessage.Body = bodyText.BuildMultipart(mimeAttachments);
                 }
             }
 
             if (peekFolder)
-                await messageSummary.Folder.CloseAsync(expunge: false, cancellationToken).ConfigureAwait(false);
+                await mailFolder.CloseAsync(expunge: false, cancellationToken).ConfigureAwait(false);
 
             return mimeMessage;
         }
@@ -311,20 +315,22 @@ namespace MailKitSimplified.Receiver.Extensions
         /// <param name="messageSummary"><see cref="IMessageSummary"/> body to download.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns><see cref="TextPart"/> of the message body <see cref="MimeEntity"/>.</returns>
-        public static async Task<string> GetBodyTextAsync(this IMessageSummary messageSummary, CancellationToken cancellationToken = default)
+        public static async Task<string> GetBodyTextAsync(this IMessageSummary messageSummary, IMailFolder mailFolder, CancellationToken cancellationToken = default)
         {
             if (messageSummary == null)
                 return string.Empty;
+            if (mailFolder == null)
+                throw new ArgumentNullException(nameof(mailFolder));
             MimeEntity textEntity = null;
-            bool peekFolder = !messageSummary.Folder?.IsOpen ?? false;
+            bool peekFolder = !mailFolder.IsOpen;
             if (peekFolder)
-                await messageSummary.Folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
+                await mailFolder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
             if (messageSummary?.HtmlBody != null)
-                textEntity = await messageSummary.Folder.GetBodyPartAsync(messageSummary.UniqueId, messageSummary.HtmlBody, cancellationToken);
+                textEntity = await mailFolder.GetBodyPartAsync(messageSummary.UniqueId, messageSummary.HtmlBody, cancellationToken);
             else if (messageSummary?.TextBody != null)
-                textEntity = await messageSummary.Folder.GetBodyPartAsync(messageSummary.UniqueId, messageSummary.TextBody, cancellationToken);
+                textEntity = await mailFolder.GetBodyPartAsync(messageSummary.UniqueId, messageSummary.TextBody, cancellationToken);
             if (peekFolder)
-                await messageSummary.Folder.CloseAsync(false, cancellationToken);
+                await mailFolder.CloseAsync(false, cancellationToken);
             var bodyText = (textEntity as TextPart)?.Text;
             return bodyText ?? string.Empty;
         }
@@ -337,27 +343,29 @@ namespace MailKitSimplified.Receiver.Extensions
         /// <param name="includeEmbedded">Only download non-text media type filter.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>Message body parts filtered down to just the attachments.</returns>
-        public static async Task<IList<MimeEntity>> GetAttachmentsAsync(this IMessageSummary messageSummary, bool includeEmbedded = true, bool includeAttachments = false, CancellationToken cancellationToken = default)
+        public static async Task<IList<MimeEntity>> GetAttachmentsAsync(this IMessageSummary messageSummary, IMailFolder mailFolder, bool includeEmbedded = true, bool includeAttachments = false, CancellationToken cancellationToken = default)
         {
             IList<MimeEntity> mimeAttachments = null;
+            if (mailFolder == null)
+                throw new ArgumentNullException(nameof(mailFolder));
             if (messageSummary?.Body is BodyPartMultipart multipart && (includeEmbedded || includeAttachments))
             {
                 var attachments = multipart.BodyParts.OfType<BodyPartBasic>().Where(a => (includeAttachments && a.IsAttachment) ||
                     (includeEmbedded && !a.IsAttachment && !a.ContentType.MediaType.ToLower().Contains("text")));
                 if (attachments.Any())
                 {
-                    bool peekFolder = !messageSummary.Folder?.IsOpen ?? false;
+                    bool peekFolder = !mailFolder.IsOpen;
                     if (peekFolder)
-                        await messageSummary.Folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
+                        await mailFolder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
                     mimeAttachments = new List<MimeEntity>();
                     foreach (var attachment in attachments)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        var mimeEntity = await messageSummary.Folder.GetBodyPartAsync(messageSummary.UniqueId, attachment, cancellationToken).ConfigureAwait(false);
+                        var mimeEntity = await mailFolder.GetBodyPartAsync(messageSummary.UniqueId, attachment, cancellationToken).ConfigureAwait(false);
                         mimeAttachments.Add(mimeEntity);
                     }
                     if (peekFolder)
-                        await messageSummary.Folder.CloseAsync(false, cancellationToken);
+                        await mailFolder.CloseAsync(false, cancellationToken);
                 }
             }
             return mimeAttachments;
@@ -371,22 +379,22 @@ namespace MailKitSimplified.Receiver.Extensions
         /// <param name="messageFlags"><see cref="MessageFlags"/> to add.</param>
         /// <param name="silent">Does not emit an <see cref="IMailFolder.MessageFlagsChanged"/> event if set.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        public static async Task AddFlagsAsync(this IMessageSummary messageSummary, MessageFlags messageFlags, bool silent = true, CancellationToken cancellationToken = default)
+        public static async Task AddFlagsAsync(this IMessageSummary messageSummary, IMailFolder mailFolder, MessageFlags messageFlags, bool silent = true, CancellationToken cancellationToken = default)
         {
             if (messageSummary == null)
                 throw new ArgumentNullException(nameof(messageSummary));
-            if (messageSummary.Folder == null)
-                throw new ArgumentException($"{nameof(IMessageSummary)} {nameof(IMailFolder)} is null.");
-            bool peekFolder = !messageSummary.Folder.IsOpen;
-            if (peekFolder || messageSummary.Folder.Access != FolderAccess.ReadWrite)
-                _ = await messageSummary.Folder.OpenAsync(FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
+            if (mailFolder == null)
+                throw new ArgumentNullException(nameof(mailFolder));
+            bool peekFolder = !mailFolder.IsOpen;
+            if (peekFolder || mailFolder.Access != FolderAccess.ReadWrite)
+                _ = await mailFolder.OpenAsync(FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
             if (!messageSummary.Flags.HasValue || !messageSummary.Flags.Value.HasFlag(messageFlags))
-                await messageSummary.Folder.AddFlagsAsync(messageSummary.UniqueId, messageFlags, silent, cancellationToken).ConfigureAwait(false);
+                await mailFolder.AddFlagsAsync(messageSummary.UniqueId, messageFlags, silent, cancellationToken).ConfigureAwait(false);
             bool delete = messageFlags.HasFlag(MessageFlags.Deleted);
             if (peekFolder)
-                await messageSummary.Folder.CloseAsync(delete, cancellationToken).ConfigureAwait(false);
+                await mailFolder.CloseAsync(delete, cancellationToken).ConfigureAwait(false);
             else if (delete)
-                await messageSummary.Folder.ExpungeAsync(cancellationToken).ConfigureAwait(false);
+                await mailFolder.ExpungeAsync(cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -400,17 +408,17 @@ namespace MailKitSimplified.Receiver.Extensions
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns><see cref="UniqueId"/> in the <see cref="IMailFolder"/> destination, or null.</returns>
         [Obsolete("This causes issues when used with MailFolderMonitor. Use MailFolderClient.MoveToAsync instead.")]
-        public static async Task<UniqueId?> MoveToAsync(this IMessageSummary messageSummary, IMailFolder destination, CancellationToken cancellationToken = default)
+        public static async Task<UniqueId?> MoveToAsync(this IMessageSummary messageSummary, IMailFolder sourceFolder, IMailFolder destination, CancellationToken cancellationToken = default)
         {
             UniqueId? resultUid = null;
-            if (messageSummary.UniqueId.IsValid && destination != null)
+            if (messageSummary.UniqueId.IsValid && sourceFolder != null && destination != null)
             {
-                bool peekSourceFolder = !messageSummary.Folder.IsOpen;
-                if (peekSourceFolder || messageSummary.Folder.Access != FolderAccess.ReadWrite)
-                    _ = await messageSummary.Folder.OpenAsync(FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
-                resultUid = await messageSummary.Folder.MoveToAsync(messageSummary.UniqueId, destination, CancellationToken.None).ConfigureAwait(false);
+                bool peekSourceFolder = !sourceFolder.IsOpen;
+                if (peekSourceFolder || sourceFolder.Access != FolderAccess.ReadWrite)
+                    _ = await sourceFolder.OpenAsync(FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
+                resultUid = await sourceFolder.MoveToAsync(messageSummary.UniqueId, destination, CancellationToken.None).ConfigureAwait(false);
                 if (peekSourceFolder)
-                    await messageSummary.Folder.CloseAsync(expunge: false, cancellationToken).ConfigureAwait(false);
+                    await sourceFolder.CloseAsync(expunge: false, cancellationToken).ConfigureAwait(false);
             }
             return resultUid;
         }

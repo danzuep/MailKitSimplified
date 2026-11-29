@@ -22,9 +22,13 @@ namespace MailKitSimplified.Receiver.Extensions
                     msgPart.Message?.References?.FirstOrDefault() ??
                     msgPart.GetHashCode() + ".eml";
             else if (mimeEntity is MimeKit.Tnef.TnefPart tnefPart)
-                fileName = tnefPart.ExtractAttachments()
-                    .Select(t => t?.ContentDisposition?.FileName)
-                    .ToEnumeratedString(".tnef, ");
+            {
+                using (var tnef = tnefPart.LoadTnefMessage())
+                using (var result = tnef.ConvertToMime())
+                    fileName = result.Message.BodyParts
+                        .Select(t => t?.ContentDisposition?.FileName)
+                        .ToEnumeratedString(".tnef, ");
+            }
             else
                 fileName = mimeEntity?.ContentDisposition?.FileName ?? "";
             return fileName ?? "";

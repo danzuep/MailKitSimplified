@@ -91,13 +91,12 @@ namespace MailKitSimplified.Receiver.Services
         /// <inheritdoc cref="IMailFolderExtensions.AddFlagsAsync"/>
         /// <inheritdoc cref="IMailFolder.OpenAsync"/>
         /// <inheritdoc cref="IMailFolder.CloseAsync"/>
-        public static async Task<MimeMessageReader> CreateAsync(IMessageSummary messageSummary, CancellationToken cancellationToken = default)
+        public static async Task<MimeMessageReader> CreateAsync(IMessageSummary messageSummary, IMailFolder mailFolder, CancellationToken cancellationToken = default)
         {
             if (messageSummary == null)
                 throw new ArgumentNullException(nameof(messageSummary));
-            var mailFolder = messageSummary.Folder;
             if (mailFolder == null)
-                throw new ArgumentException("Mail folder property not available.");
+                throw new ArgumentNullException(nameof(mailFolder));
             bool closeWhenFinished = !mailFolder.IsOpen;
             if (closeWhenFinished)
                 _ = await mailFolder.OpenAsync(FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);

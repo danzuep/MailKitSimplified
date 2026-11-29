@@ -372,9 +372,9 @@ namespace MailKitSimplified.Receiver.Services
             foreach (var messageSummary in messageSummaries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var mimeMessage = await messageSummary.GetMimeMessageEnvelopeBodyAsync(cancellationToken).ConfigureAwait(false);
+                var mimeMessage = await messageSummary.GetMimeMessageEnvelopeBodyAsync(mailFolder, cancellationToken).ConfigureAwait(false);
                 mimeMessages.Add(mimeMessage);
-                _logger.LogTrace($"{_imapReceiver} received {mimeMessage.MessageId} ({messageSummary.Folder.FullName} {messageSummary.Index}).");
+                _logger.LogTrace($"{_imapReceiver} received {mimeMessage.MessageId} ({mailFolder.FullName} {messageSummary.Index}).");
             }
             return mimeMessages;
         }
@@ -411,9 +411,9 @@ namespace MailKitSimplified.Receiver.Services
                 foreach (var messageSummary in messageSummaries.Reverse())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var mimeMessage = await messageSummary.GetMimeMessageEnvelopeBodyAsync(cancellationToken).ConfigureAwait(false);
+                    var mimeMessage = await messageSummary.GetMimeMessageEnvelopeBodyAsync(mailFolder, cancellationToken).ConfigureAwait(false);
                     mimeMessages.Add(mimeMessage);
-                    _logger.LogTrace($"{_imapReceiver} received {mimeMessage.MessageId} ({messageSummary.Folder.FullName} {messageSummary.Index}).");
+                    _logger.LogTrace($"{_imapReceiver} received {mimeMessage.MessageId} ({mailFolder.FullName} {messageSummary.Index}).");
                 }
                 return mimeMessages;
             }
@@ -441,7 +441,7 @@ namespace MailKitSimplified.Receiver.Services
                 {
                     if (cancellationToken.IsCancellationRequested)
                         break;
-                    var mimeMessage = await messageSummary.GetMimeMessageEnvelopeBodyAsync(cancellationToken).ConfigureAwait(false);
+                    var mimeMessage = await messageSummary.GetMimeMessageEnvelopeBodyAsync(mailFolder, cancellationToken).ConfigureAwait(false);
                     yield return mimeMessage;
                 }
                 await CloseMailFolderAsync(mailFolder, closeWhenFinished, messageSummaries.Count).ConfigureAwait(false);

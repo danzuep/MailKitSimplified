@@ -37,6 +37,7 @@ namespace MailKitSimplified.Receiver.Tests
             _imapClientMock.Setup(_ => _.ConnectAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<SecureSocketOptions>(), It.IsAny<CancellationToken>())).Verifiable();
             _imapClientMock.Setup(_ => _.AuthenticateAsync(It.IsAny<ICredentials>(), It.IsAny<CancellationToken>())).Verifiable();
             _imapClientMock.SetupGet(_ => _.AuthenticationMechanisms).Returns(new HashSet<string>()).Verifiable();
+            _imapClientMock.SetupGet(_ => _.Capabilities).Returns(new ImapCapabilities(Array.Empty<ImapCapability>())).Verifiable();
             _imapClientMock.Setup(_ => _.AuthenticateAsync(It.IsAny<SaslMechanism>(), It.IsAny<CancellationToken>())).Verifiable();
             _imapClientMock.SetupGet(_ => _.Inbox).Returns(_mailFolderMock.Object).Verifiable();
             var imapReceiverOptions = Options.Create(new EmailReceiverOptions(_localhost, new NetworkCredential()));
@@ -97,7 +98,7 @@ namespace MailKitSimplified.Receiver.Tests
                 .SetProtocolLog(It.IsAny<IProtocolLogger>())
                 .SetImapClient(It.IsAny<IImapClient>())
                 .SetCustomAuthentication(It.IsAny<Func<IImapClient, Task>>())
-                .RemoveCapabilities(It.IsAny<ImapCapabilities>());
+                .RemoveCapabilities(It.IsAny<ICollection<ImapCapability>>());
             imapReceiver.RemoveAuthenticationMechanism("XOAUTH2");
             Assert.NotNull(imapReceiver);
             Assert.IsAssignableFrom<IImapReceiver>(imapReceiver);

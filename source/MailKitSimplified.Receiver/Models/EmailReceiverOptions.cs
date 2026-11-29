@@ -26,7 +26,7 @@ namespace MailKitSimplified.Receiver.Models
         public string ImapHost { get; set; }
         public ushort ImapPort { get; set; } = 0;
         public SecureSocketOptions SocketOptions { get; set; } = SecureSocketOptions.Auto;
-        public ImapCapabilities CapabilitiesToRemove { get; set; } = ImapCapabilities.None;
+        public ICollection<ImapCapability> CapabilitiesToRemove { get; set; } = new List<ImapCapability>();
         public NetworkCredential ImapCredential { get; set; } = new NetworkCredential();
         public SaslMechanism AuthenticationMechanism { get; set; } = null;
         public Func<IImapClient, Task> CustomAuthenticationMethod { get; set; } = null;
@@ -79,10 +79,12 @@ namespace MailKitSimplified.Receiver.Models
             var imapClient = protocolLogger != null ? new ImapClient(protocolLogger) : new ImapClient();
             imapClient.Timeout = (int)Timeout.TotalMilliseconds;
             await imapClient.ConnectAsync(ImapHost, ImapPort, SocketOptions, cancellationToken).ConfigureAwait(false);
-            if (CapabilitiesToRemove != ImapCapabilities.None)
-                imapClient.Capabilities &= ~CapabilitiesToRemove;
-            if (imapClient.Capabilities.HasFlag(ImapCapabilities.Compress))
+            foreach (var capability in CapabilitiesToRemove)
+                imapClient.Capabilities.Disable(capability);
+#if NET8_0_OR_GREATER
+            if (imapClient.Capabilities.Contains(ImapCapability.Compress))
                 await imapClient.CompressAsync(cancellationToken).ConfigureAwait(false);
+#endif
 
             if (CustomAuthenticationMethod != null) // for XOAUTH2 and OAUTHBEARER
                 await CustomAuthenticationMethod(imapClient).ConfigureAwait(false);
