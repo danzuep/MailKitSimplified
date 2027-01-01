@@ -138,7 +138,7 @@ jobs:
       # https://github.com/marocchino/sticky-pull-request-comment
       - name: Add Coverage PR Comment
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.merged == true }}
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
         with:
           recreate: true
           path: code-coverage-results.md
